@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Corrida do Monitor — Tempo de Reação</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .monitor-screen {
+      background: #080f14;
+      background-image:
+        linear-gradient(to right, rgba(34, 197, 94, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(34, 197, 94, 0.08) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    @keyframes alarmPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+      50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    }
+    .alarm-active {
+      animation: alarmPulse 1s infinite;
+    }
+    @keyframes timerUrgent {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.55; }
+    }
+    .urgent-text {
+      animation: timerUrgent 0.45s infinite;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen p-3 sm:p-5">
+  <div class="max-w-4xl mx-auto space-y-4">
+    <!-- Top Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
+      <div>
+        <h1 class="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+          Corrida do Monitor
+        </h1>
+        <p class="text-xs text-[var(--muted-foreground)]">
+          Tempo de reação em urgência e emergência • 5 segundos por cenário
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="soundToggle" type="button"
+          class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:opacity-90 transition cursor-pointer flex items-center gap-1.5">
+          <span id="soundIcon">🔊</span>
+          <span id="soundLabel">Som ligado</span>
+        </button>
+        <div id="hudStats" class="hidden items-center gap-2 text-xs font-mono tabular-nums">
+          <span class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+            <span class="text-[var(--muted-foreground)]">Caso</span>
+            <strong id="hudRound" class="ml-1">1/6</strong>
+          </span>
+          <span class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+            <span class="text-[var(--muted-foreground)]">Atraso</span>
+            <strong id="hudPenalty" class="ml-1 text-[var(--error)]">0.0s</strong>
+          </span>
+        </div>
+      </div>
+    </header>
+
+    <!-- START SCREEN -->
+    <section id="startScreen" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-7 space-y-5">
+      <div class="space-y-2">
+        <h2 class="text-lg sm:text-2xl font-bold">Pronto para o plantão?</h2>
+        <p class="text-sm text-[var(--muted-foreground)] leading-relaxed">
+          Um traçado no monitor multiparamétrico ou sinal vital alterado será exibido na tela.
+          Você tem <strong class="text-[var(--foreground)]">5 segundos</strong> para escolher a conduta imediata correta.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div class="p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1">
+          <div class="font-semibold text-emerald-500">Acerto rápido</div>
+          <p class="text-[var(--muted-foreground)]">Soma apenas o seu tempo real de reação ao placar final.</p>
+        </div>
+        <div class="p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1">
+          <div class="font-semibold text-amber-500">Conduta errada</div>
+          <p class="text-[var(--muted-foreground)]">Cobra <strong>+5,0s de atraso</strong> no placar e exibe a justificativa.</p>
+        </div>
+        <div class="p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1">
+          <div class="font-semibold text-red-500">Tempo esgotado</div>
+          <p class="text-[var(--muted-foreground)]">Cobra <strong>+10,0s de atraso</strong> (atraso crítico na conduta).</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-[var(--border)]">
+        <div class="flex items-center gap-2 text-xs">
+          <span class="text-[var(--muted-foreground)]">Quantidade de cenários:</span>
+          <button type="button" data-count="6"
+            class="count-btn px-3 py-1.5 rounded-lg border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">
+            6 casos
+          </button>
+          <button type="button" data-count="10"
+            class="count-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-medium cursor-pointer">
+            10 casos
+          </button>
+        </div>
+        <button id="startBtn" type="button"
+          class="px-6 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-sm hover:opacity-90 transition cursor-pointer">
+          Iniciar Corrida →
+        </button>
+      </div>
+      <p class="text-xs text-[var(--muted-foreground)]">
+        Dica: você também pode usar as teclas <kbd class="px-1.5 py-0.5 rounded border border-[var(--border)] font-mono">1</kbd>–<kbd class="px-1.5 py-0.5 rounded border border-[var(--border)] font-mono">4</kbd> para responder e <kbd class="px-1.5 py-0.5 rounded border border-[var(--border)] font-mono">Espaço</kbd> para avançar.
+      </p>
+    </section>
+
+    <!-- GAME SCREEN -->
+    <section id="gameScreen" class="hidden space-y-4">
+      <!-- Countdown Bar -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between text-xs font-mono tabular-nums">
+          <span id="statusBadge" class="font-semibold text-[var(--muted-foreground)] uppercase tracking-wider">
+            Analise o monitor e escolha a conduta
+          </span>
+          <span id="timerText" class="text-base font-bold">5.0s</span>
+        </div>
+        <div class="w-full h-3 rounded-full bg-[var(--card)] border border-[var(--border)] overflow-hidden">
+          <div id="timerBar" class="h-full bg-emerald-500 transition-none" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <!-- Multiparameter Monitor -->
+      <div id="monitorFrame" class="monitor-screen rounded-2xl border-2 border-slate-700 p-3 sm:p-4 text-slate-100 space-y-3 shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+          <div class="flex items-center gap-2">
+            <span id="alarmDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            <span id="monitorLabel" class="font-semibold tracking-wide text-emerald-400">LEITO 04 • DERIV. DII</span>
+          </div>
+          <span id="monitorAlert" class="px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-slate-800 text-slate-300">
+            MONITORIZAÇÃO ATIVA
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+          <!-- Waveform Canvas -->
+          <div class="md:col-span-8 flex flex-col justify-center bg-black/40 rounded-xl border border-slate-800 p-2 min-w-0">
+            <canvas id="ecgCanvas" class="w-full h-36 sm:h-44 block"></canvas>
+            <div class="flex items-center justify-between text-xs font-mono text-slate-400 px-1 pt-1">
+              <span>25 mm/s • 10 mm/mV</span>
+              <span id="spo2WaveLabel" class="text-sky-400">Plestimografia ativa</span>
+            </div>
+          </div>
+
+          <!-- Numeric Vitals -->
+          <div class="md:col-span-4 grid grid-cols-2 md:grid-cols-1 gap-2 font-mono tabular-nums">
+            <div class="bg-black/40 rounded-xl border border-slate-800 px-3 py-2 flex items-baseline justify-between">
+              <div>
+                <div class="text-xs text-emerald-400">FC (bpm)</div>
+                <div id="valHR" class="text-2xl sm:text-3xl font-bold text-emerald-400">78</div>
+              </div>
+              <span class="text-xs text-slate-500">ECG</span>
+            </div>
+            <div class="bg-black/40 rounded-xl border border-slate-800 px-3 py-2 flex items-baseline justify-between">
+              <div>
+                <div class="text-xs text-sky-400">SpO₂ (%)</div>
+                <div id="valSpO2" class="text-2xl sm:text-3xl font-bold text-sky-400">98</div>
+              </div>
+              <span class="text-xs text-slate-500">Oxim.</span>
+            </div>
+            <div class="bg-black/40 rounded-xl border border-slate-800 px-3 py-2 flex items-baseline justify-between">
+              <div>
+                <div class="text-xs text-amber-400">PA (mmHg)</div>
+                <div id="valBP" class="text-xl sm:text-2xl font-bold text-amber-400">120/80</div>
+              </div>
+              <span class="text-xs text-slate-500">PNI</span>
+            </div>
+            <div class="bg-black/40 rounded-xl border border-slate-800 px-3 py-2 flex items-baseline justify-between">
+              <div>
+                <div class="text-xs text-purple-300">FR (irpm)</div>
+                <div id="valRR" class="text-xl sm:text-2xl font-bold text-purple-300">16</div>
+              </div>
+              <span class="text-xs text-slate-500">Temp <span id="valTemp">36.5</span>°C</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Patient Context -->
+        <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm leading-snug">
+          <span class="text-xs font-mono uppercase tracking-wider text-slate-400 mr-2">Cenário:</span>
+          <span id="scenarioText" class="text-slate-100 font-medium"></span>
+        </div>
+      </div>
+
+      <!-- Options -->
+      <div id="optionsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+
+      <!-- Feedback Banner -->
+      <div id="feedbackBox" class="hidden rounded-2xl border p-4 space-y-3">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <div id="feedbackTitle" class="font-bold text-sm sm:text-base"></div>
+            <p id="feedbackRationale" class="text-xs sm:text-sm text-[var(--muted-foreground)] mt-1 leading-relaxed"></p>
+          </div>
+          <span id="feedbackDelta" class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg shrink-0"></span>
+        </div>
+        <div class="flex justify-end">
+          <button id="nextBtn" type="button"
+            class="px-5 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-semibold hover:opacity-90 transition cursor-pointer">
+            Próximo caso →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SUMMARY SCREEN -->
+    <section id="summaryScreen" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
+        <div>
+          <span id="rankBadge" class="inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] mb-2"></span>
+          <h2 class="text-xl sm:text-2xl font-bold">Resultado do Plantão</h2>
+        </div>
+        <button id="restartBtn" type="button"
+          class="px-5 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-semibold hover:opacity-90 transition cursor-pointer">
+          Jogar novamente
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
+        <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--background)]">
+          <div class="text-xs text-[var(--muted-foreground)]">Tempo Total + Atraso</div>
+          <div id="sumTotal" class="text-2xl sm:text-3xl font-bold font-mono tabular-nums mt-1">0.0s</div>
+        </div>
+        <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--background)]">
+          <div class="text-xs text-[var(--muted-foreground)]">Acertos</div>
+          <div id="sumAccuracy" class="text-2xl sm:text-3xl font-bold font-mono tabular-nums mt-1 text-emerald-500">0/6</div>
+        </div>
+        <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--background)]">
+          <div class="text-xs text-[var(--muted-foreground)]">Reação Média (acertos)</div>
+          <div id="sumAvg" class="text-2xl sm:text-3xl font-bold font-mono tabular-nums mt-1">0.0s</div>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <h3 class="text-sm font-semibold">Revisão dos Casos</h3>
+        <div id="reviewList" class="divide-y divide-[var(--border)] border border-[var(--border)] rounded-xl overflow-hidden bg-[var(--background)]"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const SCENARIOS = [
+      {
+        id: 'fv',
+        label: 'Fibrilação Ventricular (FV)',
+        wave: 'vfib',
+        alert: 'ALARME CRÍTICO: FV',
+        alertLevel: 'critical',
+        hr: '---',
+        spo2: '---',
+        bp: '---/---',
+        rr: '0',
+        temp: '36.2',
+        context: 'Paciente adulto inconsciente, sem resposta ao chamado e sem pulso central palpável.',
+        options: [
+          'Iniciar RCP imediata e solicitar desfibrilador / equipe',
+          'Administrar amiodarona antes de iniciar compressões',
+          'Oferecer oxigênio por cateter nasal 2 L/min',
+          'Aguardar 5 minutos e repetir a verificação do pulso'
+        ],
+        correct: 0,
+        rationale: 'Em Fibrilação Ventricular (ritmo chocável) sem pulso, a conduta imediata é acionar a equipe/desfibrilador e iniciar RCP de alta qualidade sem atrasos.'
+      },
+      {
+        id: 'assistolia',
+        label: 'Assistolia',
+        wave: 'asystole',
+        alert: 'ALARME CRÍTICO: ASSISTOLIA',
+        alertLevel: 'critical',
+        hr: '0',
+        spo2: '---',
+        bp: '---/---',
+        rr: '0',
+        temp: '36.0',
+        context: 'Traçado em linha reta no monitor. Paciente irresponsivo e sem movimentos respiratórios.',
+        options: [
+          'Desfibrilar imediatamente com 200 J',
+          'Checar conexões/cabos, pulso e iniciar RCP se confirmado',
+          'Solicitar ECG de 12 derivações com calma',
+          'Administrar atropina 0,5 mg EV e aguardar retorno'
+        ],
+        correct: 1,
+        rationale: 'Diante de linha reta, confirme o protocolo da linha reta (cabos, ganho, derivação) e cheque o pulso em até 10s; confirmada a PCR, inicie RCP imediata (não chocável).'
+      },
+      {
+        id: 'tvsp',
+        label: 'Taquicardia Ventricular sem Pulso',
+        wave: 'vtach',
+        alert: 'ALARME CRÍTICO: TV',
+        alertLevel: 'critical',
+        hr: '198',
+        spo2: '---',
+        bp: '---/---',
+        rr: '0',
+        temp: '36.4',
+        context: 'Complexos QRS largos e rápidos no monitor. Paciente arresponsivo e sem pulso carotídeo.',
+        options: [
+          'Realizar manobra vagal (Valsalva)',
+          'Administrar metoprolol EV em bolus',
+          'Iniciar RCP imediata, chamar equipe e desfibrilar assim que pronto',
+          'Elevar membros inferiores e observar por 2 minutos'
+        ],
+        correct: 2,
+        rationale: 'TV sem pulso é ritmo de PCR chocável. Chame ajuda com desfibrilador e inicie compressões torácicas imediatamente.'
+      },
+      {
+        id: 'bradi',
+        label: 'Bradicardia Sintomática',
+        wave: 'brady',
+        alert: 'ALERTA: FC BAIXA',
+        alertLevel: 'warning',
+        hr: '34',
+        spo2: '91',
+        bp: '74/48',
+        rr: '20',
+        temp: '36.5',
+        context: 'Paciente sonolento, sudoreico, pele fria, referindo tontura intensa.',
+        options: [
+          'Chamar equipe médica, monitorar e preparar atropina / marca-passo',
+          'Alta com encaminhamento ambulatorial',
+          'Iniciar RCP imediatamente com o paciente acordado',
+          'Administrar furosemida 40 mg EV'
+        ],
+        correct: 0,
+        rationale: 'Bradicardia com sinais de instabilidade (hipotensão, rebaixamento, sudorese) exige suporte imediato, equipe presente e preparo para atropina/marca-passo transcutâneo.'
+      },
+      {
+        id: 'hipoxemia',
+        label: 'Hipoxemia Grave (Dessaturação)',
+        wave: 'sinus_fast',
+        alert: 'ALARME: SpO₂ BAIXA',
+        alertLevel: 'critical',
+        hr: '126',
+        spo2: '78',
+        bp: '132/86',
+        rr: '32',
+        temp: '37.1',
+        context: 'Paciente com dispneia intensa, uso de musculatura acessória e cianose labial.',
+        options: [
+          'Apenas ajustar o sensor do oxímetro e seguir o plantão',
+          'Checar via aérea, posicionar em Fowler e ofertar O₂ suplementar',
+          'Administrar antitérmico e reavaliar em 1 hora',
+          'Reduzir a cabeceira para 0° (posição supina)'
+        ],
+        correct: 1,
+        rationale: 'Dessaturação grave com esforço respiratório exige checagem imediata da via aérea, elevação da cabeceira (Fowler) e oferta rápida de oxigênio suplementar.'
+      },
+      {
+        id: 'hipotensao',
+        label: 'Hipotensão Grave / Choque',
+        wave: 'sinus_fast',
+        alert: 'ALERTA: PA BAIXA',
+        alertLevel: 'warning',
+        hr: '134',
+        spo2: '93',
+        bp: '68/40',
+        rr: '26',
+        temp: '38.4',
+        context: 'Paciente taquicárdico, febril, tempo de enchimento capilar > 4s e confuso.',
+        options: [
+          'Acionar equipe, garantir acesso venoso calibroso e preparar reposição volêmica',
+          'Oferecer água por via oral para hidratar',
+          'Administrar anti-hipertensivo prescrito no horário',
+          'Aguardar a próxima aferição de rotina em 4 horas'
+        ],
+        correct: 0,
+        rationale: 'Hipotensão associada a sinais de hipoperfusão indica possível choque (ex.: séptico). A conduta imediata é acionar a equipe e assegurar acesso venoso calibroso para ressuscitação.'
+      },
+      {
+        id: 'tsv',
+        label: 'Taquicardia Supraventricular (TSV)',
+        wave: 'svt',
+        alert: 'ALERTA: TAQUICARDIA',
+        alertLevel: 'warning',
+        hr: '188',
+        spo2: '96',
+        bp: '108/72',
+        rr: '22',
+        temp: '36.6',
+        context: 'Paciente consciente, orientado, refere palpitações súbitas, sem dor torácica ou hipotensão.',
+        options: [
+          'Iniciar compressões torácicas imediatamente',
+          'Comunicar médico, manter monitorização e preparar manobra vagal / adenosina',
+          'Desfibrilar sem sincronização com 200 J',
+          'Retirar os eletrodos para evitar ansiedade'
+        ],
+        correct: 1,
+        rationale: 'Em TSV estável (consciente, normotenso, sem dor torácica), acione o médico, mantenha monitorização/acesso e prepare manobra vagal ou adenosina conforme prescrição.'
+      },
+      {
+        id: 'aesp',
+        label: 'Ritmo Organizado sem Pulso (AESP)',
+        wave: 'pea',
+        alert: 'VERIFICAR PULSO',
+        alertLevel: 'critical',
+        hr: '52',
+        spo2: '---',
+        bp: '---/---',
+        rr: '0',
+        temp: '36.1',
+        context: 'Monitor mostra QRS lento e organizado, porém o paciente está irresponsivo e sem pulso central.',
+        options: [
+          'Não fazer nada pois há ritmo no monitor',
+          'Choque elétrico imediato (desfibrilação)',
+          'Iniciar RCP imediata, chamar equipe e buscar causas reversíveis (5Hs/5Ts)',
+          'Realizar apenas verificação de glicemia capilar'
+        ],
+        correct: 2,
+        rationale: 'Atividade Elétrica Sem Pulso (AESP) é PCR não chocável. Nunca confie apenas no traçado: sem pulso = RCP imediata + investigação de causas reversíveis.'
+      },
+      {
+        id: 'hiperten',
+        label: 'Pico Hipertensivo com Sintomas',
+        wave: 'sinus_normal',
+        alert: 'ALERTA: PA MUITO ALTA',
+        alertLevel: 'warning',
+        hr: '92',
+        spo2: '97',
+        bp: '210/124',
+        rr: '20',
+        temp: '36.7',
+        context: 'Paciente relata cefaleia súbita intensa, visão turva e náuseas.',
+        options: [
+          'Liberar paciente para casa com dieta hipossódica',
+          'Avaliar déficit neurológico, manter monitorizado e acionar equipe médica imediatamente',
+          'Iniciar RCP preventiva',
+          'Suspender a oximetria e aguardar 30 minutos'
+        ],
+        correct: 1,
+        rationale: 'Hipertensão severa com sintomas neurológicos/visuais sugere emergência hipertensiva. Requer avaliação neurológica rápida, monitorização contínua e acionamento médico.'
+      },
+      {
+        id: 'iam',
+        label: 'Dor Torácica Aguda',
+        wave: 'sinus_normal',
+        alert: 'ATENÇÃO: DOR TORÁCICA',
+        alertLevel: 'warning',
+        hr: '104',
+        spo2: '94',
+        bp: '138/88',
+        rr: '22',
+        temp: '36.6',
+        context: 'Paciente com dor em aperto retroesternal irradiando para braço esquerdo e sudorese fria.',
+        options: [
+          'Realizar ECG de 12 derivações imediatamente, monitorizar e acionar médico',
+          'Pedir para o paciente caminhar pelo corredor para aliviar',
+          'Aguardar o fim da passagem de plantão para registrar',
+          'Oferecer analgésico oral e dar alta'
+        ],
+        correct: 0,
+        rationale: 'Dor torácica típica sugere síndrome coronariana aguda. A prioridade imediata é monitorização, ECG de 12 derivações em até 10 minutos e avaliação médica urgente.'
+      }
+    ];
+
+    const TIME_LIMIT = 5.0;
+    const WRONG_PENALTY = 5.0;
+    const TIMEOUT_PENALTY = 10.0;
+
+    let selectedCount = 6;
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    let deck = [];
+    let currentIndex = 0;
+    let results = [];
+    let timerId = null;
+    let roundStartTime = 0;
+    let answered = false;
+
+    // ECG Animation State
+    let ecgReqId = null;
+    let currentWave = 'sinus_normal';
+    let ecgX = 0;
+    let lastDrawTime = 0;
+
+    const el = (id) => document.getElementById(id);
+
+    function ensureAudio() {
+      if (!soundEnabled) return null;
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration = 0.12, type = 'sine', volume = 0.08) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      gain.gain.setValueAtTime(volume, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + duration);
+    }
+
+    // Sound toggle
+    el('soundToggle').addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      el('soundIcon').textContent = soundEnabled ? '🔊' : '🔇';
+      el('soundLabel').textContent = soundEnabled ? 'Som ligado' : 'Som desligado';
+    });
+
+    // Round count selector
+    document.querySelectorAll('.count-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedCount = Number(btn.dataset.count);
+        document.querySelectorAll('.count-btn').forEach(b => {
+          const active = Number(b.dataset.count) === selectedCount;
+          b.className = active
+            ? 'count-btn px-3 py-1.5 rounded-lg border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer'
+            : 'count-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-medium cursor-pointer';
+        });
+      });
+    });
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function startGame() {
+      ensureAudio();
+      deck = shuffle(SCENARIOS).slice(0, selectedCount);
+      currentIndex = 0;
+      results = [];
+      el('startScreen').classList.add('hidden');
+      el('summaryScreen').classList.add('hidden');
+      el('gameScreen').classList.remove('hidden');
+      el('hudStats').classList.remove('hidden');
+      el('hudStats').classList.add('flex');
+      loadRound();
+    }
+
+    function getTotalPenalty() {
+      return results.reduce((acc, r) => acc + r.scoreTime, 0);
+    }
+
+    function updateHud() {
+      el('hudRound').textContent = `${Math.min(currentIndex + 1, deck.length)}/${deck.length}`;
+      el('hudPenalty').textContent = `${getTotalPenalty().toFixed(1)}s`;
+    }
+
+    function loadRound() {
+      answered = false;
+      const scenario = deck[currentIndex];
+      currentWave = scenario.wave;
+      updateHud();
+
+      // Update monitor vitals
+      el('valHR').textContent = scenario.hr;
+      el('valSpO2').textContent = scenario.spo2;
+      el('valBP').textContent = scenario.bp;
+      el('valRR').textContent = scenario.rr;
+      el('valTemp').textContent = scenario.temp;
+      el('scenarioText').textContent = scenario.context;
+      el('monitorAlert').textContent = scenario.alert;
+
+      const frame = el('monitorFrame');
+      const dot = el('alarmDot');
+      const alertEl = el('monitorAlert');
+      if (scenario.alertLevel === 'critical') {
+        frame.classList.add('alarm-active', 'border-red-500');
+        frame.classList.remove('border-amber-500', 'border-slate-700');
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-red-500';
+        alertEl.className = 'px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-red-600/30 text-red-300 border border-red-500/40';
+        playTone(880, 0.14, 'square', 0.05);
+      } else {
+        frame.classList.remove('alarm-active', 'border-red-500');
+        frame.classList.add('border-amber-500');
+        frame.classList.remove('border-slate-700');
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+        alertEl.className = 'px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-amber-600/30 text-amber-300 border border-amber-500/40';
+        playTone(620, 0.12, 'triangle', 0.05);
+      }
+
+      // Render options
+      const grid = el('optionsGrid');
+      grid.innerHTML = '';
+      scenario.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.index = idx;
+        btn.className = 'option-btn text-left p-3.5 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition cursor-pointer flex items-start gap-3 text-sm leading-snug';
+        btn.innerHTML = `
+          <span class="shrink-0 w-6 h-6 rounded-md border border-[var(--border)] bg-[var(--background)] font-mono text-xs font-bold flex items-center justify-center">${idx + 1}</span>
+          <span>${opt}</span>
+        `;
+        btn.addEventListener('click', () => handleAnswer(idx));
+        grid.appendChild(btn);
+      });
+
+      el('feedbackBox').classList.add('hidden');
+      el('statusBadge').textContent = 'Analise o monitor e escolha a conduta';
+      el('timerText').classList.remove('urgent-text', 'text-red-500', 'text-amber-500');
+
+      startECG();
+      startTimer();
+    }
+
+    function startTimer() {
+      stopTimer();
+      roundStartTime = performance.now();
+      const tick = () => {
+        if (answered) return;
+        const elapsed = (performance.now() - roundStartTime) / 1000;
+        const remaining = Math.max(0, TIME_LIMIT - elapsed);
+        const pct = (remaining / TIME_LIMIT) * 100;
+
+        el('timerText').textContent = `${remaining.toFixed(1)}s`;
+        const bar = el('timerBar');
+        bar.style.width = `${pct}%`;
+
+        if (remaining <= 1.8) {
+          bar.className = 'h-full bg-red-500';
+          el('timerText').classList.add('urgent-text', 'text-red-500');
+        } else if (remaining <= 3.2) {
+          bar.className = 'h-full bg-amber-500';
+          el('timerText').classList.remove('text-red-500', 'urgent-text');
+          el('timerText').classList.add('text-amber-500');
+        } else {
+          bar.className = 'h-full bg-emerald-500';
+        }
+
+        if (remaining <= 0) {
+          handleTimeout();
+        } else {
+          timerId = requestAnimationFrame(tick);
+        }
+      };
+      timerId = requestAnimationFrame(tick);
+    }
+
+    function stopTimer() {
+      if (timerId) {
+        cancelAnimationFrame(timerId);
+        timerId = null;
+      }
+    }
+
+    function handleAnswer(idx) {
+      if (answered) return;
+      answered = true;
+      stopTimer();
+
+      const reaction = Math.min(TIME_LIMIT, (performance.now() - roundStartTime) / 1000);
+      const scenario = deck[currentIndex];
+      const isCorrect = idx === scenario.correct;
+      const penalty = isCorrect ? 0 : WRONG_PENALTY;
+      const scoreTime = reaction + penalty;
+
+      results.push({
+        scenario,
+        chosenIndex: idx,
+        isCorrect,
+        timedOut: false,
+        reaction,
+        penalty,
+        scoreTime
+      });
+
+      highlightOptions(idx, scenario.correct);
+      showFeedback(isCorrect, false, reaction, penalty, scenario.rationale);
+      updateHud();
+
+      if (isCorrect) {
+        playTone(740, 0.12, 'sine', 0.08);
+        setTimeout(() => playTone(980, 0.16, 'sine', 0.07), 90);
+      } else {
+        playTone(210, 0.25, 'sawtooth', 0.06);
+      }
+    }
+
+    function handleTimeout() {
+      if (answered) return;
+      answered = true;
+      stopTimer();
+
+      const scenario = deck[currentIndex];
+      results.push({
+        scenario,
+        chosenIndex: null,
+        isCorrect: false,
+        timedOut: true,
+        reaction: TIME_LIMIT,
+        penalty: TIMEOUT_PENALTY,
+        scoreTime: TIMEOUT_PENALTY
+      });
+
+      highlightOptions(null, scenario.correct);
+      showFeedback(false, true, TIME_LIMIT, TIMEOUT_PENALTY, scenario.rationale);
+      updateHud();
+      playTone(180, 0.35, 'sawtooth', 0.07);
+    }
+
+    function highlightOptions(chosenIdx, correctIdx) {
+      document.querySelectorAll('.option-btn').forEach(btn => {
+        const i = Number(btn.dataset.index);
+        btn.disabled = true;
+        btn.classList.remove('hover:border-[var(--primary)]', 'cursor-pointer');
+        if (i === correctIdx) {
+          btn.classList.add('border-emerald-500', 'bg-emerald-500/15');
+        } else if (i === chosenIdx && chosenIdx !== correctIdx) {
+          btn.classList.add('border-red-500', 'bg-red-500/15');
+        } else {
+          btn.classList.add('opacity-50');
+        }
+      });
+    }
+
+    function showFeedback(isCorrect, timedOut, reaction, penalty, rationale) {
+      const box = el('feedbackBox');
+      const title = el('feedbackTitle');
+      const delta = el('feedbackDelta');
+      box.classList.remove('hidden', 'border-emerald-500', 'bg-emerald-500/10', 'border-red-500', 'bg-red-500/10', 'border-amber-500', 'bg-amber-500/10');
+
+      if (isCorrect) {
+        box.classList.add('border-emerald-500', 'bg-emerald-500/10');
+        title.textContent = `Conduta correta! (${deck[currentIndex].label})`;
+        delta.textContent = `+${reaction.toFixed(1)}s`;
+        delta.className = 'font-mono text-xs font-bold px-2.5 py-1 rounded-lg shrink-0 bg-emerald-500/20 text-emerald-500';
+      } else if (timedOut) {
+        box.classList.add('border-red-500', 'bg-red-500/10');
+        title.textContent = `Tempo esgotado! (${deck[currentIndex].label})`;
+        delta.textContent = `+${TIMEOUT_PENALTY.toFixed(1)}s atraso`;
+        delta.className = 'font-mono text-xs font-bold px-2.5 py-1 rounded-lg shrink-0 bg-red-500/20 text-red-500';
+      } else {
+        box.classList.add('border-amber-500', 'bg-amber-500/10');
+        title.textContent = `Conduta incorreta (${deck[currentIndex].label})`;
+        delta.textContent = `+${(reaction + penalty).toFixed(1)}s (${penalty.toFixed(0)}s penal.)`;
+        delta.className = 'font-mono text-xs font-bold px-2.5 py-1 rounded-lg shrink-0 bg-amber-500/20 text-amber-500';
+      }
+
+      el('feedbackRationale').textContent = rationale;
+      el('statusBadge').textContent = 'Pressione Próximo ou Espaço';
+      el('nextBtn').textContent = currentIndex === deck.length - 1 ? 'Ver resultado →' : 'Próximo caso →';
+    }
+
+    function nextRound() {
+      if (!answered) return;
+      currentIndex++;
+      if (currentIndex >= deck.length) {
+        showSummary();
+      } else {
+        loadRound();
+      }
+    }
+
+    function showSummary() {
+      stopECG();
+      stopTimer();
+      el('gameScreen').classList.add('hidden');
+      el('summaryScreen').classList.remove('hidden');
+
+      const total = results.reduce((s, r) => s + r.scoreTime, 0);
+      const correctList = results.filter(r => r.isCorrect);
+      const accuracy = `${correctList.length}/${results.length}`;
+      const avg = correctList.length
+        ? correctList.reduce((s, r) => s + r.reaction, 0) / correctList.length
+        : 0;
+
+      el('sumTotal').textContent = `${total.toFixed(1)}s`;
+      el('sumAccuracy').textContent = accuracy;
+      el('sumAvg').textContent = correctList.length ? `${avg.toFixed(2)}s` : '—';
+
+      const pct = correctList.length / results.length;
+      if (pct >= 0.85 && avg <= 3.0) {
+        el('rankBadge').textContent = 'Reflexo de UTI';
+      } else if (pct >= 0.65) {
+        el('rankBadge').textContent = 'Plantão Seguro';
+      } else {
+        el('rankBadge').textContent = 'Atenção ao Monitor';
+      }
+
+      const list = el('reviewList');
+      list.innerHTML = '';
+      results.forEach((r, i) => {
+        const row = document.createElement('div');
+        row.className = 'p-3.5 text-xs space-y-1';
+        const statusColor = r.isCorrect ? 'text-emerald-500' : (r.timedOut ? 'text-red-500' : 'text-amber-500');
+        const statusText = r.isCorrect
+          ? `Acertou em ${r.reaction.toFixed(1)}s`
+          : (r.timedOut ? `Tempo esgotado (+${r.scoreTime.toFixed(1)}s)` : `Erro (+${r.scoreTime.toFixed(1)}s)`);
+        row.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-semibold">${i + 1}. ${r.scenario.label}</span>
+            <span class="font-mono font-bold ${statusColor}">${statusText}</span>
+          </div>
+          <div class="text-[var(--muted-foreground)]">
+            Conduta ideal: <strong class="text-[var(--foreground)]">${r.scenario.options[r.scenario.correct]}</strong>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    // ECG Waveform Renderer
+    function sampleWave(type, t) {
+      if (type === 'asystole') {
+        return Math.sin(t * 2.1) * 0.02 + (Math.random() - 0.5) * 0.015;
+      }
+      if (type === 'vfib') {
+        return (
+          Math.sin(t * 22) * 0.42 +
+          Math.sin(t * 35 + 1.1) * 0.25 +
+          Math.cos(t * 14 + 0.4) * 0.18
+        ) * 0.78;
+      }
+      if (type === 'vtach') {
+        const p = (t * 3.1) % 1;
+        return Math.sin(p * Math.PI * 2) * 0.75 + Math.sin(p * Math.PI * 4) * 0.15;
+      }
+      if (type === 'svt') {
+        const p = (t * 3.2) % 1;
+        if (p < 0.12) return Math.sin((p / 0.12) * Math.PI) * 0.9;
+        if (p < 0.2) return -0.25;
+        return Math.sin(p * Math.PI * 2) * 0.1;
+      }
+      if (type === 'brady' || type === 'pea') {
+        const rate = type === 'pea' ? 0.75 : 0.6;
+        const p = (t * rate) % 1;
+        if (p < 0.08 && type === 'brady') return Math.sin((p / 0.08) * Math.PI) * 0.14; // P
+        if (p > 0.16 && p < 0.2) return -0.18; // Q
+        if (p >= 0.2 && p < 0.24) return 0.85; // R
+        if (p >= 0.24 && p < 0.28) return -0.28; // S
+        if (p > 0.36 && p < 0.48 && type === 'brady') return Math.sin(((p - 0.36) / 0.12) * Math.PI) * 0.24; // T
+        return 0;
+      }
+      // sinus_fast or sinus_normal
+      const rate = type === 'sinus_fast' ? 2.1 : 1.25;
+      const p = (t * rate) % 1;
+      if (p < 0.1) return Math.sin((p / 0.1) * Math.PI) * 0.14;
+      if (p > 0.17 && p < 0.21) return -0.15;
+      if (p >= 0.21 && p < 0.26) return 0.88;
+      if (p >= 0.26 && p < 0.30) return -0.26;
+      if (p > 0.42 && p < 0.56) return Math.sin(((p - 0.42) / 0.14) * Math.PI) * 0.22;
+      return 0;
+    }
+
+    function startECG() {
+      stopECG();
+      const canvas = el('ecgCanvas');
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(120, Math.floor(rect.height * dpr));
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      const w = rect.width || 300;
+      const h = rect.height || 140;
+      const midY = h * 0.55;
+      const amp = h * 0.34;
+      ecgX = 0;
+      lastDrawTime = performance.now();
+
+      ctx.clearRect(0, 0, w, h);
+
+      let prevX = 0;
+      let prevY = midY;
+
+      function draw(now) {
+        const dt = (now - lastDrawTime) / 1000;
+        lastDrawTime = now;
+        const speed = 135; // px/sec
+        const step = Math.min(dt * speed, 16);
+
+        // Erase sweep bar ahead of cursor
+        ctx.fillStyle = '#050a0e';
+        ctx.fillRect(ecgX, 0, 22, h);
+
+        ctx.strokeStyle = currentWave === 'vfib' || currentWave === 'vtach' || currentWave === 'asystole'
+          ? '#fb7185'
+          : '#34d399';
+        ctx.lineWidth = 2.2;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+
+        const nextX = ecgX + step;
+        const t = now / 1000;
+        const y = midY - sampleWave(currentWave, t) * amp;
+
+        if (nextX >= w) {
+          prevX = 0;
+          prevY = y;
+          ecgX = 0;
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(prevX, prevY);
+          ctx.lineTo(nextX, y);
+          ctx.stroke();
+          prevX = nextX;
+          prevY = y;
+          ecgX = nextX;
+        }
+
+        ecgReqId = requestAnimationFrame(draw);
+      }
+
+      ecgReqId = requestAnimationFrame(draw);
+    }
+
+    function stopECG() {
+      if (ecgReqId) {
+        cancelAnimationFrame(ecgReqId);
+        ecgReqId = null;
+      }
+    }
+
+    // Events
+    el('startBtn').addEventListener('click', startGame);
+    el('nextBtn').addEventListener('click', nextRound);
+    el('restartBtn').addEventListener('click', () => {
+      el('summaryScreen').classList.add('hidden');
+      el('startScreen').classList.remove('hidden');
+      el('hudStats').classList.add('hidden');
+      el('hudStats').classList.remove('flex');
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (el('gameScreen').classList.contains('hidden')) return;
+      if (!answered && ['1', '2', '3', '4'].includes(e.key)) {
+        handleAnswer(Number(e.key) - 1);
+      } else if (answered && (e.key === ' ' || e.key === 'Enter')) {
+        e.preventDefault();
+        nextRound();
+      }
+    });
+  </script>
+</body>
+</html>
