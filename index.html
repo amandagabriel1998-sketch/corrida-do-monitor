@@ -6,6 +6,12 @@
   <title>Corrida do Monitor — Tempo de Reação</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
+    body {
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+      user-select: none;
+    }
     .monitor-screen {
       background: #080f14;
       background-image:
@@ -932,6 +938,10 @@
     });
 
     document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && ['c', 'x', 'u', 's', 'a'].includes(e.key.toLowerCase())) {
+        e.preventDefault();
+        return;
+      }
       if (el('gameScreen').classList.contains('hidden')) return;
       if (!answered && ['1', '2', '3', '4'].includes(e.key)) {
         handleAnswer(Number(e.key) - 1);
@@ -940,6 +950,16 @@
         nextRound();
       }
     });
+
+    // Proteção básica contra cópia
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.addEventListener('copy', (e) => e.preventDefault());
+    document.addEventListener('cut', (e) => e.preventDefault());
+    document.addEventListener('dragstart', (e) => e.preventDefault());
   </script>
+
+  <footer class="max-w-4xl mx-auto mt-6 pt-3 border-t border-[var(--border)] text-center text-xs text-[var(--muted-foreground)]">
+    © 2027 Amanda Pimentel. Todos os direitos reservados. É proibida a cópia, reprodução ou redistribuição deste conteúdo sem autorização prévia por escrito (Lei nº 9.610/1998).
+  </footer>
 </body>
 </html>

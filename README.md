@@ -25,3 +25,8 @@ Basta abrir o arquivo `index.html` em qualquer navegador moderno.
 ### Atalhos de teclado
 - `1`–`4`: selecionar conduta
 - `Espaço` / `Enter`: avançar para o próximo caso
+
+## Direitos Autorais
+Copyright © 2027 **Amanda Pimentel**. Todos os direitos reservados.
+
+Este projeto e todo o seu conteúdo (código-fonte, traçados, cenários clínicos e layout) são protegidos pela legislação de direitos autorais (Lei nº 9.610/1998). **É estritamente proibida a cópia, reprodução, modificação ou redistribuição**, no todo ou em parte, sem autorização prévia e expressa por escrito da autora. Consulte o arquivo [`LICENSE`](LICENSE) para mais detalhes.
