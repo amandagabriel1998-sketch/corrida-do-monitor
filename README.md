@@ -1,6 +1,6 @@
 # Corrida do Monitor (Tempo de Reação)
 
-Jogo interativo para treinamento de enfermagem em urgência e emergência. Um traçado de monitor multiparamétrico ou sinal vital alterado é exibido na tela e o aluno tem **5 segundos** para escolher a conduta imediata correta.
+Jogo interativo para treinamento de enfermagem em urgência e emergência. Um traçado de monitor multiparamétrico ou sinal vital alterado é exibido na tela e o aluno tem **2 minutos** para escolher a conduta imediata correta.
 
 ## Como funciona
 - **Acerto rápido:** soma apenas o seu tempo real de reação ao placar final.

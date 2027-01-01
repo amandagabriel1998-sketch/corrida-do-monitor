@@ -60,7 +60,7 @@
           Corrida do Monitor
         </h1>
         <p class="text-xs text-[var(--muted-foreground)]">
-          Tempo de reação em urgência e emergência • 5 segundos por cenário
+          Tempo de reação em urgência e emergência • 2 minutos por cenário
         </p>
       </div>
       <div class="flex items-center gap-2">
@@ -88,7 +88,7 @@
         <h2 class="text-lg sm:text-2xl font-bold">Pronto para o plantão?</h2>
         <p class="text-sm text-[var(--muted-foreground)] leading-relaxed">
           Um traçado no monitor multiparamétrico ou sinal vital alterado será exibido na tela.
-          Você tem <strong class="text-[var(--foreground)]">5 segundos</strong> para escolher a conduta imediata correta.
+          Você tem <strong class="text-[var(--foreground)]">2 minutos</strong> para escolher a conduta imediata correta.
         </p>
       </div>
 
@@ -137,7 +137,7 @@
           <span id="statusBadge" class="font-semibold text-[var(--muted-foreground)] uppercase tracking-wider">
             Analise o monitor e escolha a conduta
           </span>
-          <span id="timerText" class="text-base font-bold">5.0s</span>
+          <span id="timerText" class="text-base font-bold">2:00</span>
         </div>
         <div class="w-full h-3 rounded-full bg-[var(--card)] border border-[var(--border)] overflow-hidden">
           <div id="timerBar" class="h-full bg-emerald-500 transition-none" style="width: 100%"></div>
@@ -643,14 +643,16 @@
         const remaining = Math.max(0, TIME_LIMIT - elapsed);
         const pct = (remaining / TIME_LIMIT) * 100;
 
-        el('timerText').textContent = `${remaining.toFixed(1)}s`;
+        const mins = Math.floor(remaining / 60);
+        const secs = Math.floor(remaining % 60);
+        el('timerText').textContent = `${mins}:${String(secs).padStart(2, '0')}`;
         const bar = el('timerBar');
         bar.style.width = `${pct}%`;
 
-        if (remaining <= 1.8) {
+        if (remaining <= 20) {
           bar.className = 'h-full bg-red-500';
           el('timerText').classList.add('urgent-text', 'text-red-500');
-        } else if (remaining <= 3.2) {
+        } else if (remaining <= 45) {
           bar.className = 'h-full bg-amber-500';
           el('timerText').classList.remove('text-red-500', 'urgent-text');
           el('timerText').classList.add('text-amber-500');
